@@ -4,6 +4,34 @@ All notable changes to `@contentstack/contentstack-spartacus-connector` are list
 The project follows [Semantic Versioning](https://semver.org); while the version is
 `0.x`, a minor release can change behaviour, so `^0.1.0` does not pick up `0.2.0`.
 
+## 0.3.0 (2026-12-12)
+
+### Added
+
+- Optional variant seam: the app can provide an `Observable<string[]>` of Contentstack
+  variant aliases through the `CONTENTSTACK_VARIANT_ALIASES` injection token. Aliases
+  are read per request, with no singleton. With no provider, behaviour is unchanged
+  (DX-35886).
+- `contentstack.variants.resolverTimeoutMs` option (default 1500 ms) bounds how long
+  the adapters wait for the first aliases (DX-35888).
+- Components carry an optional `contentstackVariants` field listing the variant aliases
+  that served their content (DX-35888).
+- Starter pack seed gains optional, by-hand entry variants; the README lists the steps
+  (DX-35887).
+
+### Changed
+
+- The client applies `.variants()` with locale and fallback, uses order-preserving
+  cache keys, and retries once without variants (DX-35886).
+- Adapters wait for the first aliases and re-run when they change (DX-35888).
+- Live Preview ignores app aliases, never reads TransferState, and requests
+  `include_applied_variants=true` (DX-35889).
+- Visual Builder v2 variant tags are covered by tests (DX-35889).
+
+### Notes
+
+- The Delivery SDK floor was not raised and is still `^4.0.0`.
+
 ## 0.2.0 (2026-11-23)
 
 ### Added
