@@ -20,6 +20,8 @@ import format. See `../../CONTENT-MODEL.md` for the design.
     **footer navigation** (`footer`) — each a `*_flat` component whose `all_nodes` pool of
     `nav_node_flat` entries the connector reassembles into a tree by `parent_id`;
   - the shared `cms_link_component` leaves both menus point at.
+  - Entry variants are **not** imported by csdx. Optional by-hand steps to add one per seeded type
+    are in [Seed entry variants](#seed-entry-variants-optional-by-hand) below.
 
   Everything else on the page — product data, and any slot left unauthored — comes live from
   SAP OCC. Authored in `en-us` + `de-de`; `ja-jp`/`zh-cn` intentionally **unlocalized** to
@@ -85,6 +87,83 @@ storefront sets `includeFallback: true`.
 > incomplete data-dir and csdx crashes (`composable-studio MODULE_NOT_FOUND`) or its audit
 > throws. The `generate-*.mjs` scripts produce the complete, secret-free skeleton, so a plain
 > `--data-dir … --yes` just works.
+
+## Seed entry variants (optional, by hand)
+
+`csdx cm:stacks:import` does **not** import entry variants. If you want one variant per seeded
+component type to test with, add them by hand after the import. They are optional: whether the seed
+keeps entry variants at all depends on TRD D-6, which is still open.
+
+These steps create variants only. They do not set up a Personalize project, and none is required.
+
+Stacks that already imported the pack keep working without variants. Adding them to those stacks is
+optional and uses the same steps.
+
+Before you start, finish the import above and publish the seed entries to `development`. Find each
+base entry by its title in the UI. The UIDs under `entries/` are seed values that csdx remaps on
+import, so do not look for them in the UI.
+
+**Steps** (repeat steps 1 to 7 for each of the seven types in the table below)
+
+1. Open the stack you imported the pack into, and find the base entry for the type, by the title
+   shown in the table.
+2. Open the base entry with the locale set to `en-us`.
+3. In the entry editor, use the **Variants** control to create a new variant. Set its **alias** to
+   `variant_b` exactly (lowercase, with an underscore).
+4. In the new variant, change only the fields listed in the `en-us` column. Leave every other field
+   as it is, so it inherits from the base entry.
+5. Save the variant.
+6. Switch the locale to `de-de`, open the same base entry in `de-de`, and repeat steps 3 to 5 with
+   the `de-de` column. Use the same alias, `variant_b`.
+7. Publish each variant to the `development` environment, for both locales. Publish the variant
+   itself, not only the base entry. Confirm in the UI that the variant shows as published to
+   `development`.
+8. Run the final check below.
+
+**Seeded types and variant content**
+
+| Content type | Base entry (title, `en-us` / `de-de`) | `en-us` variant: set | `de-de` variant: set |
+| --- | --- | --- | --- |
+| `simple_banner_component` | Promo Banner (Contentstack) / Aktionsbanner (Contentstack) | `title`: `Promo Banner (variant B)`; `url_link`: `/Open-Catalogue/Audio/Headphones/c/577` | `title`: `Aktionsbanner (Variante B)`; `url_link`: `/Open-Catalogue/Audio/Headphones/c/577` |
+| `product_carousel_component` | Bestsellers — managed in Contentstack / Bestseller — verwaltet in Contentstack | `title`: `Bestsellers — variant B`; `products`: `358639`, `553637` | `title`: `Bestseller — Variante B`; `products`: `358639`, `553637` |
+| `cms_paragraph_component` | Home Hero (Contentstack) (same in both locales) | `title`: `Home Hero (variant B)`; `content`: `<h2>Served from Contentstack (variant B)</h2><p>Same hero entry, different copy: this is a content variant of the base hero.</p>` | `title`: `Startseiten-Hero (Variante B)`; `content`: `<h2>Von Contentstack bereitgestellt (Variante B)</h2><p>Derselbe Hero-Eintrag mit anderem Text: eine Inhaltsvariante des Basis-Heros.</p>` |
+| `cms_link_component` | About Us / Über uns (entry `link_about`) | `title`: `About Us (variant B)`; `link_name`: `About Us (variant B)` | `title`: `Über uns (Variante B)`; `link_name`: `Über uns (Variante B)` |
+| `nav_node_flat` | Digital Cameras / Digitalkameras (entry `node_cameras_digital`) | `title`: `Digital Cameras (variant B)` | `title`: `Digitalkameras (Variante B)` |
+| `category_navigation_flat` | Main Navigation (same in both locales) | `title`: `Main Navigation (variant B)` | `title`: `Hauptnavigation (Variante B)` |
+| `footer_navigation_flat` | Footer Navigation (same in both locales) | `title`: `Footer Navigation (variant B)` | `title`: `Fußnavigation (Variante B)` |
+
+Every other field of a variant is left unchanged. The `simple_banner_component` variant, for example,
+keeps the base entry's image.
+
+**Final check (Delivery API)**
+
+Use the `development` delivery token, your stack's API key, and your region's Delivery API host.
+Put the values in your own shell only. Do not save them in a file or in source, and do not use a
+management token for this check.
+
+```bash
+# 1. Base entry (no variant selected): returns the base title
+curl --request GET \
+  --url 'https://<CDN_HOST>/v3/content_types/simple_banner_component/entries/<ENTRY_UID>?environment=development&locale=en-us' \
+  --header 'api_key: <API_KEY>' \
+  --header 'access_token: <DELIVERY_TOKEN>'
+
+# 2. Same entry with the variant selected by alias: returns the variant title
+curl --request GET \
+  --url 'https://<CDN_HOST>/v3/content_types/simple_banner_component/entries/<ENTRY_UID>?environment=development&locale=en-us' \
+  --header 'api_key: <API_KEY>' \
+  --header 'access_token: <DELIVERY_TOKEN>' \
+  --header 'x-cs-variant-uid: variant_b'
+```
+
+Expected: request 1 returns `entry.title` = `Promo Banner (Contentstack)`, and request 2 returns
+`entry.title` = `Promo Banner (variant B)`. Repeat for each of the other six types, using its
+`<CONTENT_TYPE_UID>`, its `<ENTRY_UID>`, and the `en-us` variant title from the table. For `de-de`,
+set `locale=de-de`.
+
+If the variant title does not come back, check that the variant is published to `development` for
+that locale. The `x-cs-variant-uid` header carries the variant alias (`variant_b`), not the UID
+the UI assigns to the variant.
 
 ## Multi-language + fallback (what to test)
 With the storefront `localeMapping: { en:'en-us', de:'de-de', ja:'ja-jp', zh:'zh-cn' }`:
