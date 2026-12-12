@@ -244,9 +244,10 @@ The app owns consent, cookies and tracking; only pass aliases the visitor has ag
 sent in Delivery API requests and appear in SSR cache keys, so treat them as public. Never put
 secrets or personal data in an alias.
 
-**Status in this release:** the token, alias rules and fail-open retry exist, but the CMS adapters do
-not read `CONTENTSTACK_VARIANT_ALIASES` yet, so no aliases are sent and the resolver timeout is not
-applied; the adapter wiring arrives with DX-35888.
+**Status in this release:** the token, alias rules and fail-open retry exist, and the CMS page and
+component adapters now wait for the first `CONTENTSTACK_VARIANT_ALIASES` value (capped by
+`contentstack.variants.resolverTimeoutMs`) before the first CMS fetch, then pass the aliases to the
+client. A change in aliases re-runs the load.
 
 ## Verification
 
