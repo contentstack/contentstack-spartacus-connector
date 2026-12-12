@@ -244,9 +244,34 @@ The app owns consent, cookies and tracking; only pass aliases the visitor has ag
 sent in Delivery API requests and appear in SSR cache keys, so treat them as public. Never put
 secrets or personal data in an alias.
 
-**Status in this release:** the token, alias rules and fail-open retry exist, but the CMS adapters do
-not read `CONTENTSTACK_VARIANT_ALIASES` yet, so no aliases are sent and the resolver timeout is not
-applied; the adapter wiring arrives with DX-35888.
+**Served variant on components**
+
+Each Contentstack-sourced component carries `contentstackVariants?: string[]`: the aliases of the
+variants that changed that entry, read from its own `publish_details.variants`, in the order the
+Delivery API lists them, without duplicates. It is set on every component the connector normalizes,
+including components referenced from a page. A `nav_node_flat` is a node inside its navigation
+component's tree, not a component of its own, so the node does not carry the field; the navigation
+component carries its own.
+
+It is **absent** (the field is not set, rather than `[]`) when the entry is the base entry, when no
+variant has an alias, or when only `_applied_variants` is present. A referenced entry that came back
+as its base entry therefore has no `contentstackVariants`, even when other entries on the page were
+varied. Use it to record which variant a visitor actually saw, for example on an impression:
+
+```ts
+this.component.data$.pipe(take(1)).subscribe((data) => {
+  const variants = (data as { contentstackVariants?: string[] }).contentstackVariants ?? [];
+  // Empty means base content was served.
+  analytics.track('component_impression', { componentUid: data.uid, variants });
+});
+```
+
+**Status in this release:** the token, alias rules and fail-open retry exist, and the CMS page and
+component adapters now wait for the first `CONTENTSTACK_VARIANT_ALIASES` value (capped by
+`contentstack.variants.resolverTimeoutMs`) before the first CMS fetch, then pass the aliases to the
+client. A change in aliases re-runs the load and re-emits the components; entries for uids the new
+aliases no longer reference stay in the store unrendered until the next Spartacus clear, the same as
+after a language switch to a page that drops a component.
 
 ## Verification
 

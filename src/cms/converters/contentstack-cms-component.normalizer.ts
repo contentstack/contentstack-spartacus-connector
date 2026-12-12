@@ -8,6 +8,27 @@ import { ContentstackCmsBannerComponentNormalizer } from './components/contentst
 import { ContentstackCmsNavigationComponentNormalizer } from './components/contentstack-cms-navigation-component.normalizer';
 import { ContentstackCmsProductCarouselComponentNormalizer } from './components/contentstack-cms-product-carousel-component.normalizer';
 
+/**
+ * The aliases of the variants that changed an entry, in map order, without
+ * duplicates. `undefined` (not `[]`) when no variant applied or none has an alias.
+ */
+function appliedVariantAliases(
+  publishDetails: ContentstackEntry['publish_details'],
+): string[] | undefined {
+  const variants = publishDetails?.variants;
+  if (!variants) {
+    return undefined;
+  }
+  const aliases = [
+    ...new Set(
+      Object.values(variants)
+        .map((variant) => variant?.alias)
+        .filter((alias): alias is string => typeof alias === 'string'),
+    ),
+  ];
+  return aliases.length ? aliases : undefined;
+}
+
 /** SAP banner typecodes routed through the banner (media) normalizer. */
 const BANNER_TYPE_CODES = new Set<string>([
   'SimpleResponsiveBannerComponent',
@@ -68,11 +89,14 @@ export class ContentstackCmsComponentNormalizer implements Converter<
     } = source as ContentstackEntry & { $?: Record<string, unknown> };
 
     const typeCode = toTypeCode(_content_type_uid);
+    const contentstackVariants = appliedVariantAliases(publish_details);
     const component = {
       ...target,
       uid,
       typeCode,
       modifiedTime: updated_at ? new Date(updated_at) : undefined,
+      // Set only when a variant changed this entry; absent (not []) otherwise.
+      ...(contentstackVariants ? { contentstackVariants } : {}),
       // Map Contentstack's snake_case fields to the camelCase names the stock
       // Spartacus components read (link_name→linkName, url_link→urlLink, …).
       // Contentstack field uids must be lowercase, so this mapping is required
