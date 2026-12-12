@@ -38,6 +38,8 @@ export interface EntryAccessOptions {
   gateRoot: boolean;
 }
 import { ContentstackCmsPageEntry, ContentstackEntry } from '../cms/model/contentstack.model';
+import { sanitizeVariantAliases } from '../variants/variant-alias-resolver';
+import { variantCacheKeySuffix } from '../variants/variant-cache-key';
 
 /**
  * Stamp the queried content type on an entry fetched by uid. Contentstack only
@@ -247,6 +249,15 @@ export class ContentstackClientService {
   }
 
   /**
+   * Variant aliases for one fetch. Live Preview ignores app aliases (it serves
+   * draft content, which is not variant-shaped here). Otherwise they are
+   * sanitized at this boundary, so a direct caller is safe as well.
+   */
+  protected variantsFor(aliases?: readonly string[]): string[] {
+    return this.livePreviewActive ? [] : sanitizeVariantAliases(aliases);
+  }
+
+  /**
    * Fetch a single CMS page entry by its URL slug.
    *
    * @param contentTypeUid the CMS page content type uid
@@ -254,6 +265,7 @@ export class ContentstackClientService {
    * @param slug           the route slug to match
    * @param includeRefs    reference fields to expand in the same call
    * @param locale         the active locale to resolve content in (optional)
+   * @param aliases        variant aliases to request for this visitor (optional)
    */
   getPageBySlug(
     contentTypeUid: string,
@@ -262,46 +274,61 @@ export class ContentstackClientService {
     includeRefs: string[] = [],
     locale?: string,
     access?: EntryAccessOptions,
+    aliases?: readonly string[],
   ): Observable<ContentstackCmsPageEntry | undefined> {
     const csLocale = this.resolveLocale(locale);
+    const variants = this.variantsFor(aliases);
+    const base = `cs-page:${contentTypeUid}:${slugField}:${slug}:${csLocale ?? '*'}${this.restrictions.cacheKeySuffix(
+      access?.permissions,
+    )}`;
     const key = makeStateKey<ContentstackCmsPageEntry | undefined>(
-      `cs-page:${contentTypeUid}:${slugField}:${slug}:${csLocale ?? '*'}${this.restrictions.cacheKeySuffix(
-        access?.permissions,
-      )}`,
+      `${base}${variantCacheKeySuffix(variants)}`,
     );
-    return this.withTransferState(key, () => {
-      // `includeReference` lives on the Entries object (from `.entry()`), not on
-      // the Query (from `.query()`), so apply it before building the query.
-      let entries = this.stack.contentType(contentTypeUid).entry();
-      if (includeRefs.length) {
-        entries = entries.includeReference(includeRefs);
-      }
-      if (csLocale) {
-        entries = entries.locale(csLocale);
-        if (this.includeFallback) {
-          entries = entries.includeFallback();
+    return this.withTransferState(
+      key,
+      (use) => {
+        // `includeReference` lives on the Entries object (from `.entry()`), not on
+        // the Query (from `.query()`), so apply it before building the query.
+        let entries = this.stack.contentType(contentTypeUid).entry();
+        if (includeRefs.length) {
+          entries = entries.includeReference(includeRefs);
         }
-      }
-      return entries
-        .query()
-        .where(slugField, QueryOperation.EQUALS, slug)
-        .find<ContentstackCmsPageEntry>()
-        .then((res) => {
-          let entry = res?.entries?.[0];
-          // Filter gated content BEFORE it is persisted to TransferState.
-          if (entry && access) {
-            entry = this.restrictions.sanitizeForTransfer(
-              entry,
-              access.permissions,
-              access.gateRoot,
-            );
+        if (csLocale) {
+          entries = entries.locale(csLocale);
+          if (this.includeFallback) {
+            entries = entries.includeFallback();
           }
-          if (entry && this.livePreviewActive) {
-            this.tagForLivePreview(entry, contentTypeUid);
-          }
-          return entry;
-        });
-    });
+        }
+        if (use.length) {
+          entries = entries.variants([...use]);
+        }
+        let query = entries.query();
+        if (this.livePreviewActive) {
+          query = query.addParams({ include_applied_variants: 'true' });
+        }
+        return query
+          .where(slugField, QueryOperation.EQUALS, slug)
+          .find<ContentstackCmsPageEntry>()
+          .then((res) => {
+            let entry = res?.entries?.[0];
+            // Filter gated content BEFORE it is persisted to TransferState.
+            if (entry && access) {
+              entry = this.restrictions.sanitizeForTransfer(
+                entry,
+                access.permissions,
+                access.gateRoot,
+              );
+            }
+            if (entry && this.livePreviewActive) {
+              this.tagForLivePreview(entry, contentTypeUid);
+            }
+            return entry;
+          });
+      },
+      undefined,
+      variants,
+      base,
+    );
   }
 
   /**
@@ -315,45 +342,60 @@ export class ContentstackClientService {
     includeRefs: string[] = [],
     locale?: string,
     access?: EntryAccessOptions,
+    aliases?: readonly string[],
   ): Observable<ContentstackCmsPageEntry | undefined> {
     const csLocale = this.resolveLocale(locale);
+    const variants = this.variantsFor(aliases);
+    const base = `cs-global:${contentTypeUid}:${title ?? '*'}:${csLocale ?? '*'}${this.restrictions.cacheKeySuffix(
+      access?.permissions,
+    )}`;
     const key = makeStateKey<ContentstackCmsPageEntry | undefined>(
-      `cs-global:${contentTypeUid}:${title ?? '*'}:${csLocale ?? '*'}${this.restrictions.cacheKeySuffix(
-        access?.permissions,
-      )}`,
+      `${base}${variantCacheKeySuffix(variants)}`,
     );
-    return this.withTransferState(key, () => {
-      // Resolve the shell's component references inline (same as the page path),
-      // else header/footer/nav components arrive as bare uid refs with no content.
-      let entries = this.stack.contentType(contentTypeUid).entry();
-      if (includeRefs.length) {
-        entries = entries.includeReference(includeRefs);
-      }
-      if (csLocale) {
-        entries = entries.locale(csLocale);
-        if (this.includeFallback) {
-          entries = entries.includeFallback();
+    return this.withTransferState(
+      key,
+      (use) => {
+        // Resolve the shell's component references inline (same as the page path),
+        // else header/footer/nav components arrive as bare uid refs with no content.
+        let entries = this.stack.contentType(contentTypeUid).entry();
+        if (includeRefs.length) {
+          entries = entries.includeReference(includeRefs);
         }
-      }
-      const query = entries.query();
-      if (title) {
-        query.where('title', QueryOperation.EQUALS, title);
-      }
-      return query.find<ContentstackCmsPageEntry>().then((res) => {
-        let entry = res?.entries?.[0];
-        // Filter gated content on every fetch (before the SSR TransferState write,
-        // and again on any client-side re-fetch) — the shell is gated like the
-        // page. gateRoot is false: the shell entry itself is never hidden, only
-        // its restricted nested components are stripped.
-        if (entry && access) {
-          entry = this.restrictions.sanitizeForTransfer(entry, access.permissions, false);
+        if (csLocale) {
+          entries = entries.locale(csLocale);
+          if (this.includeFallback) {
+            entries = entries.includeFallback();
+          }
         }
-        if (entry && this.livePreviewActive) {
-          this.tagForLivePreview(entry, contentTypeUid);
+        if (use.length) {
+          entries = entries.variants([...use]);
         }
-        return entry;
-      });
-    });
+        let query = entries.query();
+        if (this.livePreviewActive) {
+          query = query.addParams({ include_applied_variants: 'true' });
+        }
+        if (title) {
+          query.where('title', QueryOperation.EQUALS, title);
+        }
+        return query.find<ContentstackCmsPageEntry>().then((res) => {
+          let entry = res?.entries?.[0];
+          // Filter gated content on every fetch (before the SSR TransferState write,
+          // and again on any client-side re-fetch) — the shell is gated like the
+          // page. gateRoot is false: the shell entry itself is never hidden, only
+          // its restricted nested components are stripped.
+          if (entry && access) {
+            entry = this.restrictions.sanitizeForTransfer(entry, access.permissions, false);
+          }
+          if (entry && this.livePreviewActive) {
+            this.tagForLivePreview(entry, contentTypeUid);
+          }
+          return entry;
+        });
+      },
+      undefined,
+      variants,
+      base,
+    );
   }
   /*
    * Attach Contentstack Live Preview (CSLP) edit tags to a fetched page and its
@@ -373,6 +415,7 @@ export class ContentstackClientService {
   /**
    * Fetch a single component/module entry by uid.
    * @param includeRefs reference fields of the entry to expand in the same call
+   * @param aliases     variant aliases to request for this visitor (optional)
    */
   getEntryByUid(
     contentTypeUid: string,
@@ -380,50 +423,66 @@ export class ContentstackClientService {
     locale?: string,
     access?: EntryAccessOptions,
     includeRefs: string[] = [],
+    aliases?: readonly string[],
   ): Observable<ContentstackEntry | undefined> {
     const csLocale = this.resolveLocale(locale);
+    const variants = this.variantsFor(aliases);
+    const base = `cs-entry:${contentTypeUid}:${uid}:${includeRefs.join(',')}:${csLocale ?? '*'}${this.restrictions.cacheKeySuffix(
+      access?.permissions,
+    )}`;
     const key = makeStateKey<ContentstackEntry | undefined>(
-      `cs-entry:${contentTypeUid}:${uid}:${includeRefs.join(',')}:${csLocale ?? '*'}${this.restrictions.cacheKeySuffix(
-        access?.permissions,
-      )}`,
+      `${base}${variantCacheKeySuffix(variants)}`,
     );
-    return this.withTransferState(key, () => {
-      let entry = this.stack.contentType(contentTypeUid).entry(uid);
-      if (includeRefs.length) {
-        entry = entry.includeReference(includeRefs);
-      }
-      if (csLocale) {
-        entry = entry.locale(csLocale);
-        if (this.includeFallback) {
-          entry = entry.includeFallback();
+    return this.withTransferState(
+      key,
+      (use) => {
+        let entry = this.stack.contentType(contentTypeUid).entry(uid);
+        if (includeRefs.length) {
+          entry = entry.includeReference(includeRefs);
         }
-      }
-      return entry.fetch<ContentstackEntry>().then((e) => {
-        let result = withContentType(e ?? undefined, contentTypeUid);
-        // Filter gated content BEFORE it is persisted to TransferState.
-        if (result && access) {
-          result = this.restrictions.sanitizeForTransfer(
-            result,
-            access.permissions,
-            access.gateRoot,
-          );
+        if (csLocale) {
+          entry = entry.locale(csLocale);
+          if (this.includeFallback) {
+            entry = entry.includeFallback();
+          }
         }
-        // Tag standalone/adapter-loaded entries too (unresolved references,
-        // per-uid reloads on a language switch), mirroring the page path — so a
-        // component reaching an editable renderer through this fetch still
-        // carries its `$` field-tag map and stays inline-editable in Visual
-        // Builder. Only when live preview is on, so delivery builds are untouched.
-        if (result && this.livePreviewActive) {
-          this.tagForLivePreview(result, contentTypeUid);
+        if (this.livePreviewActive) {
+          entry = entry.addParams({ include_applied_variants: 'true' });
         }
-        return result;
-      });
-    });
+        if (use.length) {
+          entry = entry.variants([...use]);
+        }
+        return entry.fetch<ContentstackEntry>().then((e) => {
+          let result = withContentType(e ?? undefined, contentTypeUid);
+          // Filter gated content BEFORE it is persisted to TransferState.
+          if (result && access) {
+            result = this.restrictions.sanitizeForTransfer(
+              result,
+              access.permissions,
+              access.gateRoot,
+            );
+          }
+          // Tag standalone/adapter-loaded entries too (unresolved references,
+          // per-uid reloads on a language switch), mirroring the page path — so a
+          // component reaching an editable renderer through this fetch still
+          // carries its `$` field-tag map and stays inline-editable in Visual
+          // Builder. Only when live preview is on, so delivery builds are untouched.
+          if (result && this.livePreviewActive) {
+            this.tagForLivePreview(result, contentTypeUid);
+          }
+          return result;
+        });
+      },
+      undefined,
+      variants,
+      base,
+    );
   }
 
   /**
    * Fetch multiple component/module entries of one content type by their uids.
    * @param includeRefs reference fields of the entries to expand in the same call
+   * @param aliases     variant aliases to request for this visitor (optional)
    */
   getEntriesByUids(
     contentTypeUid: string,
@@ -431,19 +490,20 @@ export class ContentstackClientService {
     locale?: string,
     access?: EntryAccessOptions,
     includeRefs: string[] = [],
+    aliases?: readonly string[],
   ): Observable<ContentstackEntry[]> {
     if (!uids.length) {
       return of([]);
     }
     const csLocale = this.resolveLocale(locale);
-    const key = makeStateKey<ContentstackEntry[]>(
-      `cs-entries:${contentTypeUid}:${[...uids].sort().join(',')}:${includeRefs.join(',')}:${csLocale ?? '*'}${this.restrictions.cacheKeySuffix(
-        access?.permissions,
-      )}`,
-    );
+    const variants = this.variantsFor(aliases);
+    const base = `cs-entries:${contentTypeUid}:${[...uids].sort().join(',')}:${includeRefs.join(',')}:${csLocale ?? '*'}${this.restrictions.cacheKeySuffix(
+      access?.permissions,
+    )}`;
+    const key = makeStateKey<ContentstackEntry[]>(`${base}${variantCacheKeySuffix(variants)}`);
     return this.withTransferState(
       key,
-      () => {
+      (use) => {
         let entries = this.stack.contentType(contentTypeUid).entry();
         if (includeRefs.length) {
           entries = entries.includeReference(includeRefs);
@@ -454,8 +514,14 @@ export class ContentstackClientService {
             entries = entries.includeFallback();
           }
         }
-        return entries
-          .query()
+        if (use.length) {
+          entries = entries.variants([...use]);
+        }
+        let query = entries.query();
+        if (this.livePreviewActive) {
+          query = query.addParams({ include_applied_variants: 'true' });
+        }
+        return query
           .where('uid', QueryOperation.INCLUDES, uids)
           .find<ContentstackEntry>()
           .then((res) => {
@@ -482,6 +548,8 @@ export class ContentstackClientService {
       // so a failed batch must degrade to "no entries" (→ OCC/shell fallback),
       // not to a value that throws on `.map`/`.filter`.
       [],
+      variants,
+      base,
     );
   }
 
@@ -492,24 +560,38 @@ export class ContentstackClientService {
    * replayed from the DOM and the network is not touched. On the server, the
    * result is written into TransferState for the browser to pick up. The `defer`
    * ensures the SDK promise is created per-subscription, not eagerly.
+   *
+   * `factory` receives the variants to request. When there are any and the call
+   * fails, it is retried once without them (same locale and fallback), so a bad
+   * variant does not blank the content. `logKey` is the key without the variant
+   * suffix: the log never carries alias values. Live Preview never reads
+   * TransferState, so it always fetches draft content.
    */
   protected withTransferState<T>(
     key: StateKey<T>,
-    factory: () => Promise<T>,
+    factory: (variants: string[]) => Promise<T>,
     fallback?: T,
+    variants: string[] = [],
+    logKey = String(key),
   ): Observable<T> {
-    if (this.transferState.hasKey(key)) {
+    if (!this.livePreviewActive && this.transferState.hasKey(key)) {
       const cached = this.transferState.get<T>(key, fallback as T);
       // Consume once on the browser so subsequent navigations fetch fresh.
       this.transferState.remove(key);
       return of(cached);
     }
     const isServer = isPlatformServer(this.platformId);
-    return defer(() => from(factory())).pipe(
+    const attempt = defer(() => from(factory(variants)));
+    // The retry's error is the only one that can reach the log, and it was made
+    // without variants, so it carries no alias value.
+    const request = variants.length
+      ? attempt.pipe(catchError(() => defer(() => from(factory([])))))
+      : attempt;
+    return request.pipe(
       timeout(this.timeoutMs),
       catchError((error) => {
         this.logger.error('[ContentstackClientService] Delivery API call failed', {
-          key: String(key),
+          key: logKey,
           error,
         });
         return of(fallback as T);
