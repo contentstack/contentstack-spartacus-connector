@@ -17,6 +17,9 @@ export * from './config/default-contentstack-config';
 // Client
 export * from './client/contentstack-client.service';
 
+// Variants (variant-aware fetching seam; the sanitize/resolve helpers stay internal)
+export * from './variants/contentstack-variant-aliases';
+
 // CMS override layer
 export * from './cms/contentstack-cms.module';
 export * from './cms/adapters/contentstack-cms-page.adapter';

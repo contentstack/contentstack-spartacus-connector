@@ -18,7 +18,33 @@ export enum QueryOperation {
   INCLUDES = 'includes',
   EXCLUDES = 'excludes',
 }
+/**
+ * Chainable entries/entry query stub. `variants()` records its argument in
+ * `variantCalls` so specs can assert what the connector asked the SDK for.
+ */
+export interface StubEntryQuery {
+  readonly variantCalls: unknown[];
+  variants(alias: unknown): StubEntryQuery;
+  entry(uid?: string): StubEntryQuery;
+  query(): StubEntryQuery;
+  find(): Promise<{ entries: unknown[] }>;
+}
+function createEntryQuery(): StubEntryQuery {
+  const chain: StubEntryQuery = {
+    variantCalls: [],
+    variants(alias: unknown) {
+      chain.variantCalls.push(alias);
+      return chain;
+    },
+    entry: () => chain,
+    query: () => chain,
+    find: async () => ({ entries: [] }),
+  };
+  return chain;
+}
 const contentstack = {
-  stack: (_config: unknown) => ({}),
+  stack: (_config: unknown) => ({
+    contentType: (_uid: string) => ({ entry: (_entryUid?: string) => createEntryQuery() }),
+  }),
 };
 export default contentstack;

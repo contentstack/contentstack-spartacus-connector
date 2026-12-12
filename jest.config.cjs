@@ -51,6 +51,8 @@ module.exports = {
     '**/starter-pack/content-types.spec.ts',
     // DX-31581: framework-free link and anchor helpers of the editable paragraph.
     '**/paragraph-links.spec.ts',
+    // DX-35886: variant-alias sanitizing and the fail-open resolver.
+    '**/variant-alias-resolver.spec.ts',
   ],
   transform: {
     '^.+\\.ts$': [
