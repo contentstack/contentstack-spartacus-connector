@@ -65,6 +65,19 @@ export interface ContentstackAccessControl {
 }
 
 /**
+ * Variant-aware fetching. Inert unless the app provides
+ * `CONTENTSTACK_VARIANT_ALIASES`; with no provider the base content is fetched.
+ */
+export interface ContentstackVariantsConfig {
+  /**
+   * Milliseconds to wait for the variant-aliases source before failing open to
+   * base (non-variant) content, so a slow source never blocks the page. Defaults
+   * to 1500 when unset.
+   */
+  resolverTimeoutMs?: number;
+}
+
+/**
  * Root configuration for the Contentstack CMS feature.
  *
  * Extends the Spartacus `Config` token so it merges into the global app config
@@ -251,6 +264,12 @@ export abstract class ContentstackConfig {
      * client service).
      */
     timeoutMs?: number;
+
+    /**
+     * Content variant resolution (Contentstack Variants). Only takes effect when
+     * `CONTENTSTACK_VARIANT_ALIASES` is provided; see {@link ContentstackVariantsConfig}.
+     */
+    variants?: ContentstackVariantsConfig;
   };
 }
 

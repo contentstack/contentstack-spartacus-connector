@@ -192,6 +192,62 @@ Set `delivery.livePreview: true` (with a `previewToken`) to enable Live Preview 
 import the library's `CsEditableDirective` / `CsEmptyBlockParentDirective` in your slot/component
 templates for per-field and empty-slot editing.
 
+## Personalize variants: providing a variant resolver
+
+Contentstack Variants let one entry carry alternative field values (an A/B bucket, a region or a
+persona). **The app chooses the variant, not the connector.** The connector only requests the
+aliases the app supplies.
+
+Provide `CONTENTSTACK_VARIANT_ALIASES`, an `Observable<string[]>`, in the app's providers, and emit
+the aliases from the app's own variant source:
+
+```ts
+import { of } from 'rxjs';
+import { CONTENTSTACK_VARIANT_ALIASES } from '@contentstack/contentstack-spartacus-connector';
+
+@NgModule({
+  providers: [
+    // Replace `of([...])` with your own source, e.g. a BehaviorSubject the app updates
+    // once the visitor's variant is known.
+    { provide: CONTENTSTACK_VARIANT_ALIASES, useValue: of(['<VARIANT_ALIAS>']) },
+  ],
+})
+export class AppVariantsModule {}
+```
+
+The connector ships no cookie, header or consent helper. Where the aliases come from is the app's
+decision. With no provider, behaviour is exactly as before: base content is fetched.
+
+**Alias rules**
+
+- Letters, digits, `_` and `-` only, up to 100 characters. Invalid aliases are dropped.
+- At most 20 aliases. Duplicates are removed and the app's order is kept.
+- The first alias wins a field conflict, so list the most important first.
+- The Delivery API applies only the first 5 variants per request by default; any later alias has
+  no effect.
+- Dropped aliases are reported as counts in a warning, never by value.
+
+**Fail-open**
+
+If the source errors, emits nothing, or does not emit within `contentstack.variants.resolverTimeoutMs`
+(default `1500` ms), the page is fetched as base content. A failed variant fetch is retried once
+without variants; if that retry also fails, the normal failure path applies.
+
+**Live Preview**
+
+When Live Preview is active, app aliases are ignored: the variant the editor enforces wins, and
+TransferState is not read.
+
+**Consent and secrets**
+
+The app owns consent, cookies and tracking; only pass aliases the visitor has agreed to. Aliases are
+sent in Delivery API requests and appear in SSR cache keys, so treat them as public. Never put
+secrets or personal data in an alias.
+
+**Status in this release:** the token, alias rules and fail-open retry exist, but the CMS adapters do
+not read `CONTENTSTACK_VARIANT_ALIASES` yet, so no aliases are sent and the resolver timeout is not
+applied; the adapter wiring arrives with DX-35888.
+
 ## Verification
 
 This library targets `@spartacus/*` public contracts; full end-to-end run

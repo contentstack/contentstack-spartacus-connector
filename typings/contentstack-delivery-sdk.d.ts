@@ -43,6 +43,8 @@ declare module '@contentstack/delivery-sdk' {
 
   export interface Query {
     where(fieldUid: string, operation: QueryOperation, value: unknown): Query;
+    // Returns Query (real SDK BaseQuery.addParams); params are sent on find().
+    addParams(paramObj: { [key: string]: string | boolean | number }): Query;
     find<T>(): Promise<FindResponse<T>>;
   }
 
@@ -53,6 +55,10 @@ declare module '@contentstack/delivery-sdk' {
     // Fall back to master-locale content when an entry is not localized in the
     // requested locale (Delivery API `include_fallback`).
     includeFallback(): Entries;
+    // Variant aliases (sent as `x-cs-variant-uid`, comma-joined, app order).
+    variants(variants: string | string[]): Entries;
+    // Real SDK returns a Query: apply query params to the Query after query().
+    addParams(paramObj: { [key: string]: string | boolean | number }): Query;
     query(): Query;
   }
 
@@ -60,6 +66,8 @@ declare module '@contentstack/delivery-sdk' {
     includeReference(...referenceFieldUid: (string | string[])[]): EntryInstance;
     locale(locale: string): EntryInstance;
     includeFallback(): EntryInstance;
+    variants(variants: string | string[]): EntryInstance;
+    addParams(paramObj: { [key: string]: string | boolean | number }): EntryInstance;
     fetch<T>(): Promise<T>;
   }
 
