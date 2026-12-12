@@ -284,6 +284,14 @@ Just enough to demonstrate the islands model over the OCC base:
 
 Everything else (login, cart, checkout, account, order, track) is **left to OCC** — no seed needed.
 
+### 5.1 Seed variants (optional)
+
+The seed can carry one content variant per seeded component type (alias `variant_b`, in `en-us` and
+`de-de`). The variants are defined by `SEED_VARIANTS` in `import-export/starter-pack/generate-seed.mjs`.
+`csdx cm:stacks:import` does not import entry variants, so they are added by hand after the import.
+The steps are in the [starter pack README](import-export/starter-pack/README.md#seed-entry-variants-optional-by-hand).
+Whether the seed keeps variants at all is open (TRD D-6). Variants do not require a Personalize project.
+
 ## 6. Editor experience notes
 - Display names + help text on every field (esp. slot fields → name the SAP position + purpose).
 - Group/label component types clearly ("Banner", "Carousel", "Link", "Navigation").
