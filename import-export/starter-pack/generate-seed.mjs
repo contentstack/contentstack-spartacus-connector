@@ -101,84 +101,6 @@ const NODES = [
   { uid: 'node_ft_contact', id: 'FooterContact', title: t('Contact Us', 'Kontakt'), parent: 'FooterHelp', sort: 2, link: 'link_contact', menu: 'ft' },
 ];
 
-// Seed variants (DX-35887): one content variant per seeded component type, authored
-// for each locale on a base entry of that type. `fields` holds only the values that
-// differ from the base entry; `_variant._change_set` lists them. The variant is written
-// into the base entry's `variants` array. csdx cm:stacks:import does NOT import entry
-// variants, so this table is the readable source of truth (the README lists the by-hand
-// steps from it, and seed.spec.ts checks it).
-export const SEED_VARIANTS = [
-  {
-    type: 'simple_banner_component',
-    entry: 'seed_banner',
-    fields: {
-      'en-us': { title: 'Promo Banner (variant B)', url_link: '/Open-Catalogue/Audio/Headphones/c/577' },
-      'de-de': { title: 'Aktionsbanner (Variante B)', url_link: '/Open-Catalogue/Audio/Headphones/c/577' },
-    },
-  },
-  {
-    type: 'product_carousel_component',
-    entry: 'seed_carousel',
-    fields: {
-      'en-us': { title: 'Bestsellers — variant B', products: ['358639', '553637'] },
-      'de-de': { title: 'Bestseller — Variante B', products: ['358639', '553637'] },
-    },
-  },
-  {
-    type: 'cms_paragraph_component',
-    entry: 'seed_hero',
-    fields: {
-      'en-us': {
-        title: 'Home Hero (variant B)',
-        content: '<h2>Served from Contentstack (variant B)</h2><p>Same hero entry, different copy: this is a content variant of the base hero.</p>',
-      },
-      'de-de': {
-        title: 'Startseiten-Hero (Variante B)',
-        content: '<h2>Von Contentstack bereitgestellt (Variante B)</h2><p>Derselbe Hero-Eintrag mit anderem Text: eine Inhaltsvariante des Basis-Heros.</p>',
-      },
-    },
-  },
-  {
-    type: 'cms_link_component',
-    entry: 'link_about',
-    fields: {
-      'en-us': { title: 'About Us (variant B)', link_name: 'About Us (variant B)' },
-      'de-de': { title: 'Über uns (Variante B)', link_name: 'Über uns (Variante B)' },
-    },
-  },
-  {
-    type: 'nav_node_flat',
-    entry: 'node_cameras_digital',
-    fields: {
-      'en-us': { title: 'Digital Cameras (variant B)' },
-      'de-de': { title: 'Digitalkameras (Variante B)' },
-    },
-  },
-  {
-    type: 'category_navigation_flat',
-    entry: 'seed_cat_nav',
-    fields: {
-      'en-us': { title: 'Main Navigation (variant B)' },
-      'de-de': { title: 'Hauptnavigation (Variante B)' },
-    },
-  },
-  {
-    type: 'footer_navigation_flat',
-    entry: 'seed_footer_nav',
-    fields: {
-      'en-us': { title: 'Footer Navigation (variant B)' },
-      'de-de': { title: 'Fußnavigation (Variante B)' },
-    },
-  },
-];
-
-const variantRecord = (entry, locale, fields) => ({
-  uid: `${entry}_variant_b`,
-  locale,
-  _variant: { uid: `${entry}_variant_b`, alias: 'variant_b', _change_set: Object.keys(fields) },
-  ...fields,
-});
-
 // entry body per content type per locale (uid -> fields)
 const data = {};
 const put = (ct, locale, uid, fields) => {
@@ -269,14 +191,6 @@ for (const locale of LOCALES) {
       ref('seed_gate_member', 'cms_paragraph_component'),
     ],
   });
-}
-
-// Attach each seed variant to its base entry, per locale (see SEED_VARIANTS).
-for (const v of SEED_VARIANTS) {
-  for (const locale of LOCALES) {
-    const base = data[v.type][locale][v.entry];
-    base.variants = [variantRecord(v.entry, locale, v.fields[locale])];
-  }
 }
 
 // csdx import (cli v1.65) reads entries per content-type + locale from a chunked
