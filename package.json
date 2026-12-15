@@ -1,6 +1,6 @@
 {
   "name": "@contentstack/contentstack-spartacus-connector",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Contentstack CMS feature library for SAP Composable Storefront (Spartacus). Overrides the Spartacus CMS layer so page and component content resolve from Contentstack, while SAP OCC remains the commerce engine.",
   "keywords": [
     "spartacus",
@@ -60,7 +60,7 @@
     "@angular/compiler-cli": "^21.2.18",
     "@angular/core": "^21.2.18",
     "@angular/platform-browser": "^21.2.18",
-    "@angular/router": "^21.2.18",
+    "@angular/router": "^21.2.27",
     "@eslint/js": "^9.39.5",
     "@ngrx/effects": "^21.1.1",
     "@ngrx/store": "^21.1.1",
@@ -73,13 +73,13 @@
     "angular-eslint": "^21.4.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
-    "jest": "^30.0.0",
+    "jest": "^30.5.2",
     "jest-preset-angular": "^17.0.0",
     "ng-packagr": "^21.0.0",
     "prettier": "^3.9.6",
     "rxjs": "^7.8.2",
     "ts-jest": "^29.4.0",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.65.0"
+    "typescript-eslint": "^8.76.0"
   }
 }
