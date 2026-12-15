@@ -8,10 +8,12 @@ It overrides Spartacus's CMS adapter layer so page and component content resolve
 from Contentstack's Content Delivery API instead of `/occ/v2/{site}/cms/pages`.
 Product data still hydrates live from SAP at render time.
 
-> Status: `0.2.0` — framework core (validated end-to-end against a real Spartacus
+> Status: `0.3.0` — framework core (validated end-to-end against a real Spartacus
 > app + SAP OCC + Contentstack), Live Preview / Visual Builder bindings, product
 > carousels that read the SAP Commerce Cloud app's product picker, and the
 > `ng add` schematic installer (validated end-to-end against a real Spartacus app).
+> Optional Personalize variant support is unit-tested but not yet validated
+> end-to-end against a live stack.
 > See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 > The content model, a reference storefront, and B2B support remain separate
 > deliverables.
@@ -191,6 +193,87 @@ block, with each field's JSDoc on hover. The complete set:
 Set `delivery.livePreview: true` (with a `previewToken`) to enable Live Preview / Visual Builder;
 import the library's `CsEditableDirective` / `CsEmptyBlockParentDirective` in your slot/component
 templates for per-field and empty-slot editing.
+
+## Personalize variants: providing a variant resolver
+
+Contentstack Variants let one entry carry alternative field values (an A/B bucket, a region or a
+persona). **The app chooses the variant, not the connector.** The connector only requests the
+aliases the app supplies.
+
+Provide `CONTENTSTACK_VARIANT_ALIASES`, an `Observable<string[]>`, in the app's providers, and emit
+the aliases from the app's own variant source:
+
+```ts
+import { of } from 'rxjs';
+import { CONTENTSTACK_VARIANT_ALIASES } from '@contentstack/contentstack-spartacus-connector';
+
+@NgModule({
+  providers: [
+    // Replace `of([...])` with your own source, e.g. a BehaviorSubject the app updates
+    // once the visitor's variant is known.
+    { provide: CONTENTSTACK_VARIANT_ALIASES, useValue: of(['<VARIANT_ALIAS>']) },
+  ],
+})
+export class AppVariantsModule {}
+```
+
+The connector ships no cookie, header or consent helper. Where the aliases come from is the app's
+decision. With no provider, behaviour is exactly as before: base content is fetched.
+
+**Alias rules**
+
+- Letters, digits, `_` and `-` only, up to 100 characters. Invalid aliases are dropped.
+- At most 20 aliases. Duplicates are removed and the app's order is kept.
+- The first alias wins a field conflict, so list the most important first.
+- The Delivery API applies only the first 5 variants per request by default; any later alias has
+  no effect.
+- Dropped aliases are reported as counts in a warning, never by value.
+
+**Fail-open**
+
+If the source errors, emits nothing, or does not emit within `contentstack.variants.resolverTimeoutMs`
+(default `1500` ms), the page is fetched as base content. A failed variant fetch is retried once
+without variants; if that retry also fails, the normal failure path applies.
+
+**Live Preview**
+
+When Live Preview is active, app aliases are ignored: the variant the editor enforces wins, and
+TransferState is not read.
+
+**Consent and secrets**
+
+The app owns consent, cookies and tracking; only pass aliases the visitor has agreed to. Aliases are
+sent in Delivery API requests and appear in SSR cache keys, so treat them as public. Never put
+secrets or personal data in an alias.
+
+**Served variant on components**
+
+Each Contentstack-sourced component carries `contentstackVariants?: string[]`: the aliases of the
+variants that changed that entry, read from its own `publish_details.variants`, in the order the
+Delivery API lists them, without duplicates. It is set on every component the connector normalizes,
+including components referenced from a page. A `nav_node_flat` is a node inside its navigation
+component's tree, not a component of its own, so the node does not carry the field; the navigation
+component carries its own.
+
+It is **absent** (the field is not set, rather than `[]`) when the entry is the base entry, when no
+variant has an alias, or when only `_applied_variants` is present. A referenced entry that came back
+as its base entry therefore has no `contentstackVariants`, even when other entries on the page were
+varied. Use it to record which variant a visitor actually saw, for example on an impression:
+
+```ts
+this.component.data$.pipe(take(1)).subscribe((data) => {
+  const variants = (data as { contentstackVariants?: string[] }).contentstackVariants ?? [];
+  // Empty means base content was served.
+  analytics.track('component_impression', { componentUid: data.uid, variants });
+});
+```
+
+**Status in this release:** the token, alias rules and fail-open retry exist, and the CMS page and
+component adapters now wait for the first `CONTENTSTACK_VARIANT_ALIASES` value (capped by
+`contentstack.variants.resolverTimeoutMs`) before the first CMS fetch, then pass the aliases to the
+client. A change in aliases re-runs the load and re-emits the components; entries for uids the new
+aliases no longer reference stay in the store unrendered until the next Spartacus clear, the same as
+after a language switch to a page that drops a component.
 
 ## Verification
 

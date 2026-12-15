@@ -51,6 +51,12 @@ module.exports = {
     '**/starter-pack/content-types.spec.ts',
     // DX-31581: framework-free link and anchor helpers of the editable paragraph.
     '**/paragraph-links.spec.ts',
+    // DX-35886: variant-alias sanitizing and the fail-open resolver.
+    '**/variant-alias-resolver.spec.ts',
+    // DX-35886: variant cache-key suffix (injective across sets, orders and delimiters).
+    '**/variant-cache-key.spec.ts',
+    // DX-35886: client variant aliases, key suffix, retry and Live Preview rules.
+    '**/contentstack-client.variants.spec.ts',
   ],
   transform: {
     '^.+\\.ts$': [

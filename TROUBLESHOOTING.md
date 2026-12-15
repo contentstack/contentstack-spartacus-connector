@@ -131,3 +131,40 @@ server-rendered payload to hydrate into. Not a functional error; the page still 
 
 **Fix:** none needed. If you're running SSR and see this, double-check `provideClientHydration()`
 is configured in your server bootstrap.
+
+---
+
+### Previewing variants in Visual Builder
+
+**What to expect:**
+
+- While Live Preview is active, the variant the editor enforces in Visual Builder wins. App aliases
+  (`CONTENTSTACK_VARIANT_ALIASES`) are ignored, and the connector does not read TransferState, so a
+  reload shows the current draft instead of a cached copy.
+- The connector adds `include_applied_variants=true` to preview queries. This is what lets the edit
+  tags for variant fields be v2. Without it, every tag stays v1, which means every field tag points
+  at the base entry even when a variant is applied.
+- Preview deployments need an explicit opt-in: `delivery.livePreview: true`, a `previewToken`, and
+  `delivery.livePreviewAllowInProduction: true` on a dedicated preview deployment (never the shopper
+  site). The flag is documented on `ContentstackConfig` in `src/config/contentstack-config.ts`. Even
+  then Live Preview only activates inside Visual Builder (an iframe or a Live Preview URL param).
+
+**How to check a tag:** in the browser devtools, select a rendered element that shows a variant field
+and read its `data-cslp` attribute.
+
+- A variant field starts with `v2:` and contains `<entry_uid>_<variant_uid>`, for example
+  `v2:<content_type>.<entry_uid>_<variant_uid>.<locale>.<field>`.
+- A base field keeps the v1 form, `<content_type>.<entry_uid>.<locale>.<field>`.
+- If a field you expect to be varied has only a v1 tag, check that Live Preview is active and that
+  the entry has a variant applied for that field.
+
+**Manual check:** this needs a person's Visual Builder login and a stack that has entry variants.
+CI cannot run it.
+
+1. Sign in to Visual Builder with your own account. Do not share the login or commit it.
+2. Open a preview deployment or a local dev build that has `livePreview` and a `previewToken`
+   configured, from inside Visual Builder.
+3. Open a page whose entry has a variant applied. Inspect a variant field's `data-cslp` and confirm
+   it is v2 with the expected `<entry_uid>_<variant_uid>`.
+4. Reload the page and confirm the same tag and the current draft content appear.
+5. Open the same URL outside Visual Builder and confirm it serves published content, not drafts.

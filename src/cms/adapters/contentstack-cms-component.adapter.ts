@@ -23,6 +23,9 @@ import {
   CONTENTSTACK_CURRENT_USER,
   ContentstackCurrentUser,
 } from '../access/contentstack-current-user';
+import { CONTENTSTACK_VARIANT_ALIASES } from '../../variants/contentstack-variant-aliases';
+import { DEFAULT_VARIANT_RESOLVER_TIMEOUT_MS } from '../../variants/variant-alias-resolver';
+import { aliasTail, variantAliasStream } from './variant-alias-stream';
 
 /**
  * Replaces Spartacus's OCC component loader (`OccCmsComponentAdapter`).
@@ -58,7 +61,21 @@ export class ContentstackCmsComponentAdapter implements CmsComponentAdapter {
     @Optional()
     @Inject(CONTENTSTACK_CURRENT_USER)
     protected currentUser$: Observable<ContentstackCurrentUser | undefined> | null = null,
+    // Optional, like the current user: no provider ⇒ no variant aliases, no delay.
+    @Optional()
+    @Inject(CONTENTSTACK_VARIANT_ALIASES)
+    protected variantAliases$: Observable<string[]> | null = null,
   ) {}
+
+  /**
+   * Variant aliases for one load: the first value (capped by the resolver
+   * timeout), then every later change. `[]` with no provider, at once.
+   */
+  protected variantAliases(): Observable<string[]> {
+    const timeoutMs =
+      this.config.contentstack?.variants?.resolverTimeoutMs ?? DEFAULT_VARIANT_RESOLVER_TIMEOUT_MS;
+    return variantAliasStream(this.variantAliases$, timeoutMs);
+  }
 
   /**
    * The Contentstack content type to fetch a component uid under: the type
@@ -113,8 +130,12 @@ export class ContentstackCmsComponentAdapter implements CmsComponentAdapter {
       this.warnNoContentType('load', [id]);
       return of({ uid: id } as T);
     }
-    return combineLatest([this.languageService.getActive(), this.permissions()]).pipe(
-      switchMap(([locale, permissions]) =>
+    return combineLatest([
+      this.languageService.getActive(),
+      this.permissions(),
+      this.variantAliases(),
+    ]).pipe(
+      switchMap(([locale, permissions, aliases]) =>
         this.client
           .getEntryByUid(
             contentType,
@@ -122,6 +143,7 @@ export class ContentstackCmsComponentAdapter implements CmsComponentAdapter {
             locale,
             permissions ? { permissions, gateRoot: true } : undefined,
             this.includeRefsFor(contentType),
+            ...aliasTail(aliases),
           )
           .pipe(
             switchMap((entry: ContentstackEntry | undefined) => {
@@ -186,8 +208,12 @@ export class ContentstackCmsComponentAdapter implements CmsComponentAdapter {
       this.warnNoContentType('findComponentsByIds', ids);
       return of([]);
     }
-    return combineLatest([this.languageService.getActive(), this.permissions()]).pipe(
-      switchMap(([locale, permissions]) =>
+    return combineLatest([
+      this.languageService.getActive(),
+      this.permissions(),
+      this.variantAliases(),
+    ]).pipe(
+      switchMap(([locale, permissions, aliases]) =>
         forkJoin(
           [...byType.entries()].map(([type, uids]) =>
             this.client
@@ -197,6 +223,7 @@ export class ContentstackCmsComponentAdapter implements CmsComponentAdapter {
                 locale,
                 permissions ? { permissions, gateRoot: true } : undefined,
                 this.includeRefsFor(type),
+                ...aliasTail(aliases),
               )
               .pipe(
                 // Defense in depth: one content-type group failing must not fail the

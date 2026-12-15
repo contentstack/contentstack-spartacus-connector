@@ -18,6 +18,11 @@ export interface ContentstackSystemFields {
     environment?: string;
     locale?: string;
     time?: string;
+    /**
+     * Variants that changed this entry, keyed by variant UID. The Delivery API
+     * lists it on each entry a variant changed; a base entry has no key.
+     */
+    variants?: Record<string, { alias?: string; [key: string]: unknown } | undefined>;
   };
   /** Present on Live Preview responses. */
   _version?: number;

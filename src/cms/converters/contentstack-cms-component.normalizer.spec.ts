@@ -229,4 +229,71 @@ describe('ContentstackCmsComponentNormalizer', () => {
     });
     expect((component as any).productCodes).toBe('300938 358639');
   });
+
+  describe('served variant (contentstackVariants)', () => {
+    it('carries the aliases of the variants this entry publish_details lists', () => {
+      const component = normalizer.convert({
+        uid: 'blt_banner_v',
+        _content_type_uid: 'simple_banner_component',
+        publish_details: {
+          variants: {
+            blt_variant_uid: { alias: 'summer_promo', locale: 'en-us' },
+          },
+        },
+      });
+      expect((component as any).contentstackVariants).toEqual(['summer_promo']);
+    });
+
+    it('skips variants without an alias string, keeps map order and removes duplicates', () => {
+      const component = normalizer.convert({
+        uid: 'blt_banner_multi',
+        _content_type_uid: 'simple_banner_component',
+        publish_details: {
+          variants: {
+            var_b: { alias: 'region_eu' },
+            var_no_alias: { locale: 'de-de' },
+            var_bad_alias: { alias: 42 },
+            var_c: { alias: 'persona_b' },
+            var_dup: { alias: 'region_eu' },
+          },
+        },
+      });
+      expect((component as any).contentstackVariants).toEqual(['region_eu', 'persona_b']);
+    });
+
+    it.each([
+      ['simple_banner_component', 'SimpleBannerComponent'],
+      ['product_carousel_component', 'ProductCarouselComponent'],
+      ['cms_paragraph_component', 'CMSParagraphComponent'],
+      ['cms_link_component', 'CMSLinkComponent'],
+      ['nav_node_flat', 'NavNode'],
+      ['category_navigation_flat', 'CategoryNavigationComponent'],
+      ['footer_navigation_flat', 'FooterNavigationComponent'],
+    ])('sets contentstackVariants on every seeded type (%s)', (contentType, typeCode) => {
+      const component = normalizer.convert({
+        uid: `blt_${contentType}`,
+        _content_type_uid: contentType,
+        publish_details: { variants: { var_1: { alias: 'summer_promo' } } },
+      });
+      expect(component.typeCode).toBe(typeCode);
+      expect((component as any).contentstackVariants).toEqual(['summer_promo']);
+    });
+
+    it.each([
+      ['a base entry with no publish_details', { publish_details: undefined }],
+      [
+        'a base entry with publish_details but no variants key',
+        { publish_details: { locale: 'en-us' } },
+      ],
+      ['an empty variants map', { publish_details: { variants: {} } }],
+      ['_applied_variants alone', { _applied_variants: ['summer_promo'] }],
+    ])('is absent (not []) for %s', (_label, extra) => {
+      const component = normalizer.convert({
+        uid: 'blt_base',
+        _content_type_uid: 'simple_banner_component',
+        ...extra,
+      });
+      expect('contentstackVariants' in component).toBe(false);
+    });
+  });
 });

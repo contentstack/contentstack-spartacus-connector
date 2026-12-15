@@ -353,4 +353,56 @@ describe('ContentstackCmsPageNormalizer', () => {
       expect(result.page?.slots?.['Section1']?.components?.length).toBe(2);
     });
   });
+
+  describe('served variants on referenced entries (single page fetch)', () => {
+    const variantOf = (alias: string) => ({
+      publish_details: { variants: { blt_variant_uid: { alias } } },
+    });
+
+    it.each([
+      ['section1', 'simple_banner_component', 'SimpleBannerComponent'],
+      ['section2', 'product_carousel_component', 'ProductCarouselComponent'],
+      ['body_content', 'cms_paragraph_component', 'CMSParagraphComponent'],
+      ['site_links', 'cms_link_component', 'CMSLinkComponent'],
+      ['navigation_bar', 'category_navigation_flat', 'CategoryNavigationComponent'],
+      ['footer', 'footer_navigation_flat', 'FooterNavigationComponent'],
+    ])(
+      'carries the variant of a referenced %s entry (%s) from the page payload',
+      (slotField, contentType, typeCode) => {
+        const result = normalizer.convert({
+          uid: 'blt_page_variant',
+          _content_type_uid: 'cms_page',
+          title: 'Page',
+          [slotField]: [
+            {
+              uid: `blt_ref_${contentType}`,
+              _content_type_uid: contentType,
+              ...variantOf('summer_promo'),
+            },
+          ],
+        });
+        const component = result.components?.find((c) => c.uid === `blt_ref_${contentType}`) as
+          Record<string, unknown> | undefined;
+        expect(component?.typeCode).toBe(typeCode);
+        expect(component?.['contentstackVariants']).toEqual(['summer_promo']);
+      },
+    );
+
+    it('leaves the field absent on a referenced entry that came back as its base entry', () => {
+      const result = normalizer.convert({
+        uid: 'blt_page_base',
+        _content_type_uid: 'cms_page',
+        title: 'Page',
+        section1: [
+          {
+            uid: 'blt_ref_base',
+            _content_type_uid: 'simple_banner_component',
+            publish_details: { locale: 'en-us' },
+          },
+        ],
+      });
+      const component = result.components?.find((c) => c.uid === 'blt_ref_base');
+      expect(component && 'contentstackVariants' in component).toBe(false);
+    });
+  });
 });

@@ -20,6 +20,9 @@ import {
   CONTENTSTACK_CURRENT_USER,
   ContentstackCurrentUser,
 } from '../access/contentstack-current-user';
+import { CONTENTSTACK_VARIANT_ALIASES } from '../../variants/contentstack-variant-aliases';
+import { DEFAULT_VARIANT_RESOLVER_TIMEOUT_MS } from '../../variants/variant-alias-resolver';
+import { clientTail, variantAliasStream } from './variant-alias-stream';
 
 /**
  * Replaces Spartacus's OCC page loader (`OccCmsPageAdapter`, which calls SAP's
@@ -63,6 +66,10 @@ export class ContentstackCmsPageAdapter implements CmsPageAdapter {
     @Optional()
     @Inject(CONTENTSTACK_CURRENT_USER)
     protected currentUser$: Observable<ContentstackCurrentUser | undefined> | null = null,
+    // Optional, like the current user: no provider ⇒ no variant aliases, no delay.
+    @Optional()
+    @Inject(CONTENTSTACK_VARIANT_ALIASES)
+    protected variantAliases$: Observable<string[]> | null = null,
   ) {}
 
   /**
@@ -114,41 +121,42 @@ export class ContentstackCmsPageAdapter implements CmsPageAdapter {
 
     const occFallback = cs?.occFallback ?? true;
 
+    // Variant aliases are awaited (first value, capped by the resolver timeout)
+    // before the first fetch, and a later change re-runs the load like a language
+    // switch. No provider ⇒ `[]` at once, so nothing is delayed.
+    const timeoutMs = cs?.variants?.resolverTimeoutMs ?? DEFAULT_VARIANT_RESOLVER_TIMEOUT_MS;
+    const aliases$ = variantAliasStream(this.variantAliases$, timeoutMs);
+
     // Resolve content in the active site language, re-fetching on a language
     // switch. Locale is folded into the client's TransferState keys, so SSR
     // never replays another locale's content.
-    return combineLatest([this.languageService.getActive(), this.permissions()]).pipe(
-      switchMap(([locale, permissions]) => {
+    return combineLatest([this.languageService.getActive(), this.permissions(), aliases$]).pipe(
+      switchMap(([locale, permissions, aliases]) => {
         // When gating is on, thread the user's permissions (and whether the whole
         // page should be gated) into the fetch so restricted content is filtered
         // BEFORE it is written to SSR TransferState. Off ⇒ no arg,
         // identical caching/behavior to before.
-        const page$ = permissions
-          ? this.client.getPageBySlug(contentType, slugField, slug, includeRefs, locale, {
-              permissions,
-              gateRoot: gatePage,
-            })
-          : this.client.getPageBySlug(contentType, slugField, slug, includeRefs, locale);
+        const page$ = this.client.getPageBySlug(
+          contentType,
+          slugField,
+          slug,
+          includeRefs,
+          locale,
+          ...clientTail(permissions ? { permissions, gateRoot: gatePage } : undefined, aliases),
+        );
         const global$ = global
-          ? permissions
-            ? this.client.getGlobalSlots(
-                global.contentType,
-                global.title,
-                globalIncludeRefs,
-                locale,
-                {
-                  permissions,
-                  // The shell root is never hidden; only restricted nested shell
-                  // components (e.g. a login-only header link) are filtered out.
-                  gateRoot: false,
-                },
-              )
-            : this.client.getGlobalSlots(
-                global.contentType,
-                global.title,
-                globalIncludeRefs,
-                locale,
-              )
+          ? this.client.getGlobalSlots(
+              global.contentType,
+              global.title,
+              globalIncludeRefs,
+              locale,
+              ...clientTail(
+                // The shell root is never hidden; only restricted nested shell
+                // components (e.g. a login-only header link) are filtered out.
+                permissions ? { permissions, gateRoot: false } : undefined,
+                aliases,
+              ),
+            )
           : of(undefined);
         // Hybrid base: the SAP page for this route. A CMS failure must never
         // break navigation, so degrade to no-base on error.
