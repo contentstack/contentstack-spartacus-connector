@@ -16,8 +16,6 @@ The project follows [Semantic Versioning](https://semver.org); while the version
   the adapters wait for the first aliases (DX-35888).
 - Components carry an optional `contentstackVariants` field listing the variant aliases
   that served their content (DX-35888).
-- Starter pack seed gains optional, by-hand entry variants; the README lists the steps
-  (DX-35887).
 
 ### Changed
 
