@@ -10,7 +10,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Checks for SECURITY.md policy file
         run: |
           if ! [[ -f "SECURITY.md" || -f ".github/SECURITY.md" ]]; then exit 1; fi
@@ -21,7 +21,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Checks for License file
         run: |
           expected_license_files=("LICENSE" "LICENSE.txt" "LICENSE.md" "License.txt")

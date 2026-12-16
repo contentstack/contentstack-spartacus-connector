@@ -1,16 +1,10 @@
 // The service's NgRx import is ESM-only; the decorators never touch the store.
 jest.mock('@ngrx/store', () => ({ Store: class {} }), { virtual: true });
-// The Live Preview SDK ships ESM only; the decorators need just the empty-block class name.
-jest.mock('@contentstack/live-preview-utils', () => ({
-  __esModule: true,
-  default: {},
-  VB_EmptyBlockParentClass: 'visual-builder__empty-block-parent',
-}));
 
 import { ContentstackComponentDecorator } from './contentstack-component.decorator';
 import { ContentstackSlotDecorator } from './contentstack-slot.decorator';
 import { ContentstackLivePreviewService } from './contentstack-live-preview.service';
-import { VB_EmptyBlockParentClass } from '@contentstack/live-preview-utils';
+import { VB_EmptyBlockParentClass } from './empty-block-parent-class';
 
 function fakeRenderer() {
   const attrs = new Map<string, string>();

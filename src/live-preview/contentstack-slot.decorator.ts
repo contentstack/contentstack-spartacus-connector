@@ -1,6 +1,6 @@
 import { Injectable, Renderer2, inject } from '@angular/core';
 import { ContentSlotData, SlotDecorator } from '@spartacus/core';
-import { VB_EmptyBlockParentClass } from '@contentstack/live-preview-utils';
+import { VB_EmptyBlockParentClass } from './empty-block-parent-class';
 import { ContentstackLivePreviewService } from './contentstack-live-preview.service';
 
 /**
