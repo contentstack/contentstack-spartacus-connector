@@ -1,5 +1,5 @@
 import { Directive, ElementRef, Input, Renderer2 } from '@angular/core';
-import { VB_EmptyBlockParentClass } from '@contentstack/live-preview-utils';
+import { VB_EmptyBlockParentClass } from './empty-block-parent-class';
 
 /**
  * Marks a slot container as an "empty block parent" for Contentstack Visual
@@ -9,8 +9,8 @@ import { VB_EmptyBlockParentClass } from '@contentstack/live-preview-utils';
  * live in the consuming storefront's page/slot templates — so this directive is
  * the primitive the storefront attaches to each slot wrapper.
  *
- * Re-exports the SDK's class constant so the wrapper is tagged with exactly the
- * class Visual Builder looks for (`visual-builder__empty-block-parent`).
+ * Re-exports the class constant so the wrapper is tagged with exactly the class
+ * Visual Builder looks for (`visual-builder__empty-block-parent`).
  *
  * Usage: `<div [csEmptyBlockParent]="slot.components">…components…</div>`
  * (marks the container only when the slot has no components).

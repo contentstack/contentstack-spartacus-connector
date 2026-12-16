@@ -47,6 +47,7 @@ export * from './guards/contentstack-smartedit-bypass';
 // Live Preview / Visual Editor
 export * from './live-preview/contentstack-live-preview.module';
 export * from './live-preview/contentstack-angular.service';
+export * from './live-preview/message-origin-filter';
 export * from './live-preview/contentstack-live-preview.service';
 export * from './live-preview/contentstack-component.decorator';
 export * from './live-preview/cs-editable.directive';
