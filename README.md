@@ -127,7 +127,7 @@ Four values point the storefront at your Contentstack stack:
 | `apiKey` | Settings → Stack settings → **API Key** |
 | `deliveryToken` | Settings → Tokens → **Delivery Tokens** (scope it to your environment) |
 | `environment` | your publishing environment, e.g. `development` |
-| `region` | your stack's data center (`Region.US` / `EU` / `AZURE_NA` / …) |
+| `region` | your stack's data center: `Region.US`, `EU`, `AU`, `AZURE_NA`, `AZURE_EU`, `GCP_NA` or `GCP_EU` |
 
 Put them in `src/environments/contentstack.environment.ts` — copy
 [`contentstack.environment.example.ts`](contentstack.environment.example.ts) as a starting

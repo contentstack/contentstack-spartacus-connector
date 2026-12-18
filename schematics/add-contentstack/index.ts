@@ -27,7 +27,7 @@ export interface SpartacusContentstackOptions extends LibraryOptions {
   deliveryToken?: string;
   /** Publishing environment (e.g. `development`). */
   environment?: string;
-  /** Data-center region key (US | EU | AZURE-NA | AZURE-EU | GCP-NA | GCP-EU). */
+  /** Data-center region key (US | EU | AU | AZURE-NA | AZURE-EU | GCP-NA | GCP-EU). */
   region?: string;
   /** Enable Live Preview / Visual Builder wiring. */
   livePreview?: boolean;

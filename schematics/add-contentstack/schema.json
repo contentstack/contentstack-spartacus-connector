@@ -38,7 +38,7 @@
     "region": {
       "type": "string",
       "description": "Contentstack data-center region.",
-      "enum": ["US", "EU", "AZURE-NA", "AZURE-EU", "GCP-NA", "GCP-EU"],
+      "enum": ["US", "EU", "AU", "AZURE-NA", "AZURE-EU", "GCP-NA", "GCP-EU"],
       "default": "US",
       "x-prompt": {
         "message": "[Contentstack] Which data-center region is your stack in?",
@@ -46,6 +46,7 @@
         "items": [
           { "value": "US", "label": "US (default)" },
           { "value": "EU", "label": "EU" },
+          { "value": "AU", "label": "AU" },
           { "value": "AZURE-NA", "label": "Azure NA" },
           { "value": "AZURE-EU", "label": "Azure EU" },
           { "value": "GCP-NA", "label": "GCP NA" },

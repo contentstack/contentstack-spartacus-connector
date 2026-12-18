@@ -30,7 +30,7 @@ export const contentstackDelivery = {
   apiKey: '<STACK_API_KEY>', //     Settings → Stack settings → API Key
   deliveryToken: '<DELIVERY_TOKEN>', // Settings → Tokens → Delivery Tokens (scope to the environment below)
   environment: '<ENVIRONMENT>', //  the publishing environment, e.g. development
-  region: Region.US, //             your stack's data center: US | EU | AZURE_NA | AZURE_EU | GCP_NA | ...
+  region: Region.US, //             your stack's data center: US | EU | AU | AZURE_NA | AZURE_EU | GCP_NA | GCP_EU
 
   // Live Preview / Visual Builder — NON-PRODUCTION only. Leave false unless you
   // use it; if true, `previewToken` is required and is a SECRET (see above).

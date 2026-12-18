@@ -24,6 +24,7 @@ const ENV_IMPORT_PATH = '../../../../environments/contentstack.environment';
 const REGION_MAP: Record<string, string> = {
   US: 'US',
   EU: 'EU',
+  AU: 'AU',
   'AZURE-NA': 'AZURE_NA',
   'AZURE-EU': 'AZURE_EU',
   'GCP-NA': 'GCP_NA',

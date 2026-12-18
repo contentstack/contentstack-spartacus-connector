@@ -1,4 +1,5 @@
 import { ContentstackAngularService, type LivePreviewSdk } from './contentstack-angular.service';
+import { visualBuilderHost } from './live-preview-gate';
 import { CONTENTSTACK_MESSAGE_ENVELOPE } from './message-origin-filter';
 
 const CONFIG = {
@@ -6,8 +7,18 @@ const CONFIG = {
   environment: 'preview',
   branch: 'main',
   locale: 'en-us',
-  clientUrlHost: 'eu-app.contentstack.com',
 };
+
+/** Every Contentstack region and the host of the app that runs Visual Builder there. */
+const REGIONS: [region: string, appHost: string][] = [
+  ['us', 'app.contentstack.com'],
+  ['eu', 'eu-app.contentstack.com'],
+  ['au', 'au-app.contentstack.com'],
+  ['azure-na', 'azure-na-app.contentstack.com'],
+  ['azure-eu', 'azure-eu-app.contentstack.com'],
+  ['gcp-na', 'gcp-na-app.contentstack.com'],
+  ['gcp-eu', 'gcp-eu-app.contentstack.com'],
+];
 
 const editorMessage = {
   eventManager: CONTENTSTACK_MESSAGE_ENVELOPE,
@@ -67,15 +78,31 @@ describe('ContentstackAngularService', () => {
     expect(service.hash).toBe('');
   });
 
-  it('puts the origin filter in place before the SDK starts listening', async () => {
+  it.each(REGIONS)(
+    'in region %s, lets only %s reach the SDK, with the filter in place first',
+    async (region, appHost) => {
+      service.init({ ...CONFIG, clientUrlHost: visualBuilderHost({ region } as never) });
+      await service.onEntryChange(() => undefined);
+
+      post('https://other-site.example');
+      REGIONS.filter(([, other]) => other !== appHost).forEach(([, other]) =>
+        post(`https://${other}`),
+      );
+      expect(service.received).toHaveLength(0);
+
+      post(`https://${appHost}`);
+      expect(service.received).toHaveLength(1);
+    },
+  );
+
+  it('without an app host, uses the North America app', async () => {
     service.init(CONFIG);
     await service.onEntryChange(() => undefined);
 
-    post('https://other-site.example');
-    post('https://app.contentstack.com'); // another region's app
+    post('https://eu-app.contentstack.com');
     expect(service.received).toHaveLength(0);
 
-    post('https://eu-app.contentstack.com');
+    post('https://app.contentstack.com');
     expect(service.received).toHaveLength(1);
   });
 

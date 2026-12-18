@@ -18,6 +18,10 @@ The project follows [Semantic Versioning](https://semver.org); while the version
   environment, installs with `--ignore-scripts`, and all workflows pin actions to
   commit SHAs (DX-36099).
 
+### Fixed
+
+- `ng add` offers the AU region. The tests now cover Live Preview in every region.
+
 ### Changed
 
 - `ContentstackAngularService.onEntryChange` returns a promise of the SDK's callback
