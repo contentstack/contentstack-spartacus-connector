@@ -11,7 +11,7 @@ name: Publish to npm
 #     - Organization or user: contentstack
 #     - Repository:           contentstack-spartacus-connector
 #     - Workflow filename:    release.yml   (exact, case-sensitive)
-#     - Environment:          (leave blank)
+#     - Environment:          npm-publish   (see "Guards" below; blank also works)
 #   Then, once a publish through this workflow has worked: Publishing access ->
 #   "Require two-factor authentication and disallow tokens", and revoke old
 #   automation tokens.
@@ -24,6 +24,17 @@ name: Publish to npm
 # at all if it can't sign the provenance statement, so this public package is
 # never published without one. It needs `id-token: write` and a
 # package.json `repository.url` that matches this repo (both are set).
+#
+# Guards (DX-36099), because this workflow is the path from this repo to npm:
+#   - It publishes only a commit that is on `main`, whatever ref the release
+#     or manual run points at.
+#   - The job runs in the `npm-publish` environment. A repo admin creates it
+#     once (Settings -> Environments) with required reviewers and deployment
+#     tags/branches limited to `v*` tags and `main`, so every publish waits for
+#     a reviewer.
+#   - Dependencies install with `--ignore-scripts`, so no package's install
+#     script runs in a job that can publish. The library build doesn't need any.
+#   - Actions are pinned to commit SHAs.
 
 on:
   release:
@@ -41,10 +52,22 @@ jobs:
   publish:
     name: Build & publish
     runs-on: ubuntu-latest
+    environment: npm-publish
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # full history, for the on-main check below
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - name: Check the commit is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::$GITHUB_SHA is not on main. Release only from a commit on main."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22' # latest 22.x, which meets the >= 22.14.0 requirement
           registry-url: 'https://registry.npmjs.org'
@@ -73,8 +96,9 @@ jobs:
         env:
           RBSC_NPM_AUTH: ${{ secrets.RBSC_NPM_AUTH }}
 
+      # --ignore-scripts: no dependency's install script runs with publish rights.
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Build library
         run: npm run build

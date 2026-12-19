@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
-import ContentstackLivePreview from '@contentstack/live-preview-utils';
+// Type only: the SDK itself is loaded on demand, see `init`.
+import type ContentstackLivePreview from '@contentstack/live-preview-utils';
 import { addEditableTags, type EntryModel } from '@contentstack/utils';
+import { allowedMessageOrigins, installContentstackMessageFilter } from './message-origin-filter';
 
 // `IInitData`/`OnEntryChangeCallback`/`OnEntryChangeCallbackUID`/`OnEntryChangeConfig`
 // are internal types used by the SDK's own signatures but not re-exported from
@@ -11,6 +13,12 @@ type InitConfig = Parameters<typeof ContentstackLivePreview.init>[0];
 type OnEntryChangeCallback = Parameters<typeof ContentstackLivePreview.onEntryChange>[0];
 type OnEntryChangeConfig = Parameters<typeof ContentstackLivePreview.onEntryChange>[1];
 type OnEntryChangeCallbackUID = ReturnType<typeof ContentstackLivePreview.onEntryChange>;
+
+/** The parts of the Live Preview SDK this service uses. */
+export type LivePreviewSdk = Pick<
+  typeof ContentstackLivePreview,
+  'init' | 'onEntryChange' | 'hash'
+>;
 
 /**
  * Thin wrapper around Contentstack's real Live Preview / Visual Builder SDK
@@ -23,10 +31,16 @@ type OnEntryChangeCallbackUID = ReturnType<typeof ContentstackLivePreview.onEntr
  * model, the callback is responsible for re-fetching whatever it needs itself
  * (matches `kickstart-angular`'s `getEntryByUrl` re-fetch-on-change pattern).
  * There is no "subscribe to just this component" primitive here.
+ *
+ * The SDK is imported on demand, in `init`, for two reasons (DX-36099):
+ *  - the origin filter has to be in place first (see `message-origin-filter`);
+ *  - pages without Live Preview never download or run it.
  */
 @Injectable({ providedIn: 'root' })
 export class ContentstackAngularService {
   private initialized = false;
+  private sdk: LivePreviewSdk | undefined;
+  private sdkReady: Promise<LivePreviewSdk | undefined> = Promise.resolve(undefined);
 
   init(config: {
     apiKey: string;
@@ -50,7 +64,16 @@ export class ContentstackAngularService {
     }
     this.initialized = true;
 
-    ContentstackLivePreview.init({
+    // Before the SDK is imported: browsers call `window` listeners in the order
+    // they were added, so the filter has to be there first.
+    installContentstackMessageFilter(
+      allowedMessageOrigins(
+        config.clientUrlHost ?? 'app.contentstack.com',
+        typeof window !== 'undefined' ? window.location.origin : undefined,
+      ),
+    );
+
+    const initConfig = {
       ssr: config.ssr ?? false,
       mode: config.mode ?? 'builder',
       stackDetails: {
@@ -62,19 +85,40 @@ export class ContentstackAngularService {
       ...(config.stackSdk ? { stackSdk: config.stackSdk } : {}),
       ...(config.clientUrlHost ? { clientUrlParams: { host: config.clientUrlHost } } : {}),
       ...(config.editButton ? { editButton: config.editButton } : {}),
-    } as InitConfig);
+    } as InitConfig;
+
+    this.sdkReady = this.loadSdk()
+      .then((sdk) => {
+        sdk.init(initConfig);
+        this.sdk = sdk;
+        return sdk;
+      })
+      .catch((error: unknown) => {
+        console.error('[Contentstack] Live Preview could not start:', error);
+        return undefined;
+      });
+  }
+
+  /** Import the Live Preview SDK (its own chunk, downloaded only for Live Preview). */
+  protected loadSdk(): Promise<LivePreviewSdk> {
+    return import('@contentstack/live-preview-utils').then((module) => module.default);
   }
 
   /**
    * Registers a single global re-fetch callback for the whole live-preview
    * session. There is no per-component subscribe/unsubscribe pair here (see
    * class doc) — callers are expected to re-fetch and re-render on trigger.
+   *
+   * Call it after `init`. The callback is registered once the SDK has loaded;
+   * the promise gives the SDK's callback id, or `undefined` if the SDK was
+   * never started or failed to load.
    */
-  onEntryChange(
+  async onEntryChange(
     callback: OnEntryChangeCallback,
     config?: OnEntryChangeConfig,
-  ): OnEntryChangeCallbackUID {
-    return ContentstackLivePreview.onEntryChange(callback, config);
+  ): Promise<OnEntryChangeCallbackUID | undefined> {
+    const sdk = await this.sdkReady;
+    return sdk?.onEntryChange(callback, config);
   }
 
   /**
@@ -83,7 +127,7 @@ export class ContentstackAngularService {
    * `livePreviewQuery` before a re-fetch so draft content resolves.
    */
   get hash(): string {
-    return ContentstackLivePreview.hash;
+    return this.sdk?.hash ?? '';
   }
 
   /**

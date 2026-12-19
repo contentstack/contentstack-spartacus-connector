@@ -4,6 +4,29 @@ All notable changes to `@contentstack/contentstack-spartacus-connector` are list
 The project follows [Semantic Versioning](https://semver.org); while the version is
 `0.x`, a minor release can change behaviour, so `^0.1.0` does not pick up `0.2.0`.
 
+## Unreleased
+
+### Security
+
+- Live Preview accepts messages only from the Contentstack app for the configured
+  `region` (or `applicationHost`). Other messages, such as payment frames, are not
+  touched (DX-36099).
+- The Live Preview SDK loads only when Live Preview is active, so shopper pages no
+  longer download it (DX-36099). Don't import `@contentstack/live-preview-utils` in
+  your app; the connector loads it.
+- The npm release workflow publishes only commits on `main`, runs in the `npm-publish`
+  environment, installs with `--ignore-scripts`, and all workflows pin actions to
+  commit SHAs (DX-36099).
+
+### Fixed
+
+- `ng add` offers the AU region. The tests now cover Live Preview in every region.
+
+### Changed
+
+- `ContentstackAngularService.onEntryChange` returns a promise of the SDK's callback
+  id, because the SDK loads on demand (DX-36099).
+
 ## 0.2.0 (2026-11-23)
 
 ### Added

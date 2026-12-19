@@ -83,6 +83,14 @@ export function regionHost(region: string | undefined, service: 'preview' | 'app
 }
 
 /**
+ * Host of the Contentstack app that runs Visual Builder for this stack: the
+ * `applicationHost` override, else the app host of `region`.
+ */
+export function visualBuilderHost(delivery: DeliveryConfig | undefined): string {
+  return delivery?.applicationHost ?? regionHost(delivery?.region, 'application');
+}
+
+/**
  * Live Preview / Timeline context Visual Builder puts in the storefront URL when
  * it loads it. Only keys that are present are returned, because the Delivery SDK's
  * `livePreviewQuery` treats a missing `release_id` / `preview_timestamp` as

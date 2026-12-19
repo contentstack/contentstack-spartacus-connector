@@ -127,7 +127,7 @@ Four values point the storefront at your Contentstack stack:
 | `apiKey` | Settings → Stack settings → **API Key** |
 | `deliveryToken` | Settings → Tokens → **Delivery Tokens** (scope it to your environment) |
 | `environment` | your publishing environment, e.g. `development` |
-| `region` | your stack's data center (`Region.US` / `EU` / `AZURE_NA` / …) |
+| `region` | your stack's data center: `Region.US`, `EU`, `AU`, `AZURE_NA`, `AZURE_EU`, `GCP_NA` or `GCP_EU` |
 
 Put them in `src/environments/contentstack.environment.ts` — copy
 [`contentstack.environment.example.ts`](contentstack.environment.example.ts) as a starting
@@ -191,6 +191,16 @@ block, with each field's JSDoc on hover. The complete set:
 Set `delivery.livePreview: true` (with a `previewToken`) to enable Live Preview / Visual Builder;
 import the library's `CsEditableDirective` / `CsEmptyBlockParentDirective` in your slot/component
 templates for per-field and empty-slot editing.
+
+**Secure the preview deployment.** Live Preview runs only in dev mode, or in a production build with
+`livePreviewAllowInProduction`, which belongs on a deployment of its own, never the shopper site.
+That deployment shows draft content through your preview token, so put access control in front of
+it (SSO, basic auth or an IP allowlist).
+
+The connector accepts Live Preview messages only from the Contentstack app for your `region`. If
+your Contentstack app runs on another host, set `applicationHost`, or Visual Builder can't talk to
+the storefront. The connector loads the Live Preview SDK itself, so don't import
+`@contentstack/live-preview-utils` in your app.
 
 ## Verification
 

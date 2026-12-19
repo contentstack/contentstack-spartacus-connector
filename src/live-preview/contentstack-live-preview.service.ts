@@ -17,7 +17,7 @@ import { ContentstackCmsPageAdapter } from '../cms/adapters/contentstack-cms-pag
 import { ContentstackClientService } from '../client/contentstack-client.service';
 import { ContentstackAngularService } from './contentstack-angular.service';
 import { retargetTagLocale } from './tag-entry-tree';
-import { regionHost } from './live-preview-gate';
+import { visualBuilderHost } from './live-preview-gate';
 import {
   isVisualBuilderOrigin,
   toSiteLanguage,
@@ -101,8 +101,8 @@ export class ContentstackLivePreviewService {
       if (!this.initialized) {
         this.initialized = true;
         // Start the SDK right away: Visual Builder waits for its handshake, so it
-        // must never depend on anything else completing first. If Visual Builder
-        // opened the page in another locale (`?locale=de-de`), the SDK starts in
+        // must never depend on anything but the SDK's own chunk loading. If Visual
+        // Builder opened the page in another locale (`?locale=de-de`), the SDK starts in
         // that locale and the storefront follows (the switch re-fetches content
         // and retargets the edit tags through the normal language flow).
         const bootCsLocale = this.bootVisualBuilderLocale();
@@ -129,7 +129,7 @@ export class ContentstackLivePreviewService {
         // an app-provided override). Contentstack's `onEntryChange` is a single
         // global, argument-less callback (see ContentstackAngularService) — it
         // does not say WHAT changed, so we reload the whole current page.
-        this.contentstackAngularService.onEntryChange(() =>
+        void this.contentstackAngularService.onEntryChange(() =>
           this.customRefetch ? this.customRefetch() : this.refetchCurrentPage(),
         );
         // Only now switch the storefront to Visual Builder's locale; the SDK is
@@ -154,8 +154,7 @@ export class ContentstackLivePreviewService {
 
   /** Host of the Contentstack app that runs Visual Builder for this stack's region. */
   protected visualBuilderHost(): string {
-    const delivery = this.config.contentstack?.delivery;
-    return delivery?.applicationHost ?? regionHost(delivery?.region, 'application');
+    return visualBuilderHost(this.config.contentstack?.delivery);
   }
 
   /** Follow Visual Builder's `get-locale` messages for the rest of the session. */
