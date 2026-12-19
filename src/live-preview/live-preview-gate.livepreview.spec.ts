@@ -1,4 +1,9 @@
-import { isInPreviewContext, isLivePreviewActive, regionHost } from './live-preview-gate';
+import {
+  isInPreviewContext,
+  isLivePreviewActive,
+  regionHost,
+  visualBuilderHost,
+} from './live-preview-gate';
 
 const top = {};
 const framed = { self: {}, top, location: { search: '' } };
@@ -68,12 +73,33 @@ describe('isInPreviewContext', () => {
   });
 });
 
+/** Every Contentstack region, with its app host and Live Preview host. */
+const REGIONS: [region: string, appHost: string, previewHost: string][] = [
+  ['us', 'app.contentstack.com', 'rest-preview.contentstack.com'],
+  ['eu', 'eu-app.contentstack.com', 'eu-rest-preview.contentstack.com'],
+  ['au', 'au-app.contentstack.com', 'au-rest-preview.contentstack.com'],
+  ['azure-na', 'azure-na-app.contentstack.com', 'azure-na-rest-preview.contentstack.com'],
+  ['azure-eu', 'azure-eu-app.contentstack.com', 'azure-eu-rest-preview.contentstack.com'],
+  ['gcp-na', 'gcp-na-app.contentstack.com', 'gcp-na-rest-preview.contentstack.com'],
+  ['gcp-eu', 'gcp-eu-app.contentstack.com', 'gcp-eu-rest-preview.contentstack.com'],
+];
+
 describe('regionHost', () => {
-  it('derives preview and app hosts from the region', () => {
-    expect(regionHost('us', 'preview')).toBe('rest-preview.contentstack.com');
-    expect(regionHost('eu', 'preview')).toBe('eu-rest-preview.contentstack.com');
-    expect(regionHost('azure-na', 'application')).toBe('azure-na-app.contentstack.com');
+  it.each(REGIONS)('derives the hosts for region %s', (region, appHost, previewHost) => {
+    expect(regionHost(region, 'application')).toBe(appHost);
+    expect(regionHost(region, 'preview')).toBe(previewHost);
+    expect(visualBuilderHost(delivery({ region }))).toBe(appHost);
+  });
+
+  it('uses North America when no region is set', () => {
     expect(regionHost(undefined, 'application')).toBe('app.contentstack.com');
+    expect(regionHost(undefined, 'preview')).toBe('rest-preview.contentstack.com');
+  });
+
+  it('uses applicationHost when it is set', () => {
+    expect(visualBuilderHost(delivery({ region: 'eu', applicationHost: 'app.example.com' }))).toBe(
+      'app.example.com',
+    );
   });
 
   it('falls back to North America for an unknown region', () => {

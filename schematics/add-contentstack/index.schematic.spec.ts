@@ -139,13 +139,17 @@ describe('ng-add schematic', () => {
     expect(env).toContain('environment: "<ENVIRONMENT>"');
   });
 
-  it('maps a hyphenated region key to the Region enum member', async () => {
-    const tree = await runner.runSchematic(
-      'ng-add',
-      { project: 'app', region: 'AZURE-NA' },
-      baseAppTree(),
-    );
-    expect(tree.readText(ENV_FILE)).toContain('region: Region.AZURE_NA');
+  it.each([
+    ['US', 'US'],
+    ['EU', 'EU'],
+    ['AU', 'AU'],
+    ['AZURE-NA', 'AZURE_NA'],
+    ['AZURE-EU', 'AZURE_EU'],
+    ['GCP-NA', 'GCP_NA'],
+    ['GCP-EU', 'GCP_EU'],
+  ])('maps the %s region key to Region.%s', async (region, member) => {
+    const tree = await runner.runSchematic('ng-add', { project: 'app', region }, baseAppTree());
+    expect(tree.readText(ENV_FILE)).toContain(`region: Region.${member}`);
   });
 
   it('fails fast when @spartacus/core is not installed', async () => {
